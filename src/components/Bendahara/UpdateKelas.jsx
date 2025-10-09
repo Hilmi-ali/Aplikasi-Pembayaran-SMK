@@ -65,9 +65,9 @@ export default function ClassUpdate() {
       siswaList.map(async (s) => {
         if (selected[s.id]) {
           let kelasBaru = s.kelas;
-          if (s.kelas === 10) kelasBaru = 11;
-          else if (s.kelas === 11) kelasBaru = 12;
-          else if (s.kelas === 12) kelasBaru = "LULUS";
+          if (s.kelas === "10") kelasBaru = "11";
+          else if (s.kelas === "11") kelasBaru = "12";
+          else if (s.kelas === "12") kelasBaru = "LULUS";
 
           if (kelasBaru !== s.kelas) {
             try {
@@ -225,8 +225,8 @@ export default function ClassUpdate() {
 
 const styles = {
   box: {
-    backgroundColor: "#2c2c2e",
-    padding: 25,
+    backgroundColor: "#0C0C0C",
+    padding: "0px 25px 30px 20px",
     borderRadius: 10,
     boxShadow: "0 0 10px rgba(255,255,255,0.05)",
   },
@@ -241,7 +241,7 @@ const styles = {
     padding: "8px 12px",
     borderRadius: 6,
     border: "1px solid #555",
-    backgroundColor: "#333",
+    backgroundColor: "#0C0C0C",
     color: "#eee",
     marginBottom: 15,
   },
@@ -252,7 +252,7 @@ const styles = {
     overflow: "hidden",
   },
   groupHeader: {
-    backgroundColor: "#3a3a3c",
+    backgroundColor: "#151515ff",
     padding: "8px 12px",
     cursor: "pointer",
     display: "flex",
@@ -262,7 +262,7 @@ const styles = {
   },
   groupBody: {
     padding: 10,
-    backgroundColor: "#2c2c2e",
+    backgroundColor: "#0e0e0eff",
   },
   item: {
     display: "flex",

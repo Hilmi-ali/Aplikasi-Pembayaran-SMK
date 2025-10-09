@@ -22,6 +22,10 @@ export default function TagihanSiswa({ userData, formatRupiah }) {
   const [pendingList, setPendingList] = useState([]);
   const [selectedTahunAjaran, setSelectedTahunAjaran] = useState("");
 
+  // State untuk custom alert modern
+  const [alertMessage, setAlertMessage] = useState("");
+  const [showAlertBox, setShowAlertBox] = useState(false);
+
   // Ambil session dari sessionStorage
   const sessionUserData = JSON.parse(
     sessionStorage.getItem("studentSession") || "{}"
@@ -31,10 +35,20 @@ export default function TagihanSiswa({ userData, formatRupiah }) {
   // Validasi login
   useEffect(() => {
     if (!uidSiswa) {
-      alert("Silakan login terlebih dahulu.");
+      showAlert("Silakan login terlebih dahulu.");
       navigate("/");
     }
   }, [uidSiswa, navigate]);
+
+  const showAlert = (msg) => {
+    setAlertMessage(msg);
+    setShowAlertBox(true);
+
+    // Tutup otomatis setelah 3 detik
+    setTimeout(() => {
+      setShowAlertBox(false);
+    }, 3000);
+  };
 
   // Ambil tagihan realtime
   useEffect(() => {
@@ -153,13 +167,13 @@ export default function TagihanSiswa({ userData, formatRupiah }) {
 
   // Fungsi bayar cash
   const handleBayarCash = async () => {
-    if (!selectedTagihan?.id) return alert("Tagihan belum dipilih");
+    if (!selectedTagihan?.id) return showAlert("Tagihan belum dipilih");
     if (!nominalBayar || isNaN(nominalBayar) || Number(nominalBayar) <= 0)
-      return alert("Masukkan nominal yang valid");
+      return showAlert("Masukkan nominal yang valid");
 
     const bayar = Number(nominalBayar);
     const sisa = selectedTagihan.sisaTagihan ?? 0;
-    if (bayar > sisa) return alert("Nominal bayar melebihi sisa tagihan");
+    if (bayar > sisa) return showAlert("Nominal bayar melebihi sisa tagihan");
 
     try {
       const tagihanRef = collection(
@@ -175,6 +189,7 @@ export default function TagihanSiswa({ userData, formatRupiah }) {
         status: "menunggu",
         siswaUID: uidSiswa,
         siswaNama: userData?.nama ?? "-",
+        jenisBeasiswa: userData?.jenisBeasiswa ?? "tidak ada",
       });
 
       setPendingList((prev) => [
@@ -191,12 +206,12 @@ export default function TagihanSiswa({ userData, formatRupiah }) {
 
       setNominalBayar("");
       setShowModal(false);
-      alert(
+      showAlert(
         `Permintaan pembayaran cash Rp ${bayar.toLocaleString()} telah dikirim ke bendahara.`
       );
     } catch (err) {
       console.error("Gagal menyimpan pembayaran pending:", err);
-      alert("Terjadi kesalahan, silakan coba lagi.");
+      showAlert("Terjadi kesalahan, silakan coba lagi.");
     }
   };
 
@@ -224,7 +239,7 @@ export default function TagihanSiswa({ userData, formatRupiah }) {
       const data = await response.json();
 
       if (!data.token) {
-        alert("Gagal membuat transaksi. Cek server atau koneksi Midtrans.");
+        showAlert("Gagal membuat transaksi. Cek server atau koneksi Midtrans.");
         return;
       }
 
@@ -236,21 +251,42 @@ export default function TagihanSiswa({ userData, formatRupiah }) {
       });
     } catch (err) {
       console.error("Gagal bayar transfer:", err);
-      alert("Terjadi kesalahan saat memproses pembayaran.");
+      showAlert("Terjadi kesalahan saat memproses pembayaran.");
     }
   };
 
   return (
     <>
+      <style>
+        {`
+          @keyframes blink {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.4; }
+          }
+
+          @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+          }
+
+          .fadeIn {
+            animation: fadeIn 0.4s ease-out;
+          }
+
+          .blink {
+            animation: blink 1.5s infinite;
+          }
+        `}
+      </style>
       <h3
         style={{
           color: "rgba(255, 255, 255, 1)",
-          fontSize: 18,
-          fontWeight: 700,
+          fontSize: 16,
+          fontWeight: "600",
           marginBottom: 16,
         }}
       >
-        Tagihan Anda
+        Daftar Tagihan
       </h3>
 
       {/* Tab Navigasi Tahun Ajaran */}
@@ -297,8 +333,9 @@ export default function TagihanSiswa({ userData, formatRupiah }) {
             style={{
               background: "#000",
               borderRadius: 16,
+              height: "62px",
               border: "1px solid #555",
-              padding: 18,
+              padding: "15px 18px",
               marginBottom: 10,
               cursor: "pointer",
               boxShadow: "0 6px 16px rgba(0,0,0,0.1)",
@@ -316,7 +353,7 @@ export default function TagihanSiswa({ userData, formatRupiah }) {
               }}
             >
               <span
-                style={{ fontSize: 15, fontWeight: 600, color: "#dce3ebff" }}
+                style={{ fontSize: 14, fontWeight: 500, color: "#dce3ebff" }}
               >
                 {item.jenisTagihan}
               </span>
@@ -329,28 +366,52 @@ export default function TagihanSiswa({ userData, formatRupiah }) {
                   padding: "4px 10px",
                   borderRadius: 12,
                   textTransform: "uppercase",
-                  animation: "blink 1.5s infinite",
+                  animation: "blink 2s infinite",
                 }}
               >
                 BAYAR
               </span>
             </div>
-            <div style={{ fontSize: 12, lineHeight: 0.7, color: "#dce3ebff" }}>
-              <p>
-                <strong></strong>{" "}
-                <span
-                  style={{ color: "#e74c3c", fontWeight: 600, fontSize: 13 }}
-                >
-                  Rp {formatRupiah(item.sisaTagihan)}
-                </span>
-              </p>
-              <p>
-                Total:{" "}
-                <span style={{ color: "#2ecc71", fontWeight: 100 }}>
-                  Rp {formatRupiah(item.nominal ?? 0)}
-                </span>
-              </p>
-              <p style={{ color: "#515151ff", fontSize: 10 }}>
+            <div
+              style={{
+                display: "flex",
+                justifyContent: "space-between",
+                lineHeight: 0.7,
+              }}
+            >
+              <div
+                style={{
+                  fontSize: 12,
+                  bottom: 14,
+                  position: "relative",
+                  color: "#dce3ebff",
+
+                  // alignItems: "center",
+                }}
+              >
+                <p>
+                  <strong></strong>{" "}
+                  <span
+                    style={{ color: "#CEFE06", fontWeight: 600, fontSize: 13 }}
+                  >
+                    Rp {formatRupiah(item.sisaTagihan)}
+                  </span>
+                </p>
+                <p>
+                  Total:{" "}
+                  <span style={{ color: "#2ecc71", fontWeight: 100 }}>
+                    Rp {formatRupiah(item.nominal ?? 0)}
+                  </span>
+                </p>
+              </div>
+              <p
+                style={{
+                  color: "#6c6c6cff",
+                  fontSize: 10,
+                  top: 8,
+                  position: "relative",
+                }}
+              >
                 {item.tanggal
                   ? new Date(
                       item.tanggal.split("/")[2], // tahun
@@ -512,6 +573,62 @@ export default function TagihanSiswa({ userData, formatRupiah }) {
             >
               Tutup
             </button>
+          </div>
+        </div>
+      )}
+      {showAlertBox && (
+        <div
+          style={{
+            position: "fixed",
+            bottom: "85%",
+            // right: "50%",
+            display: "flex",
+            left: 20,
+            alignItems: "center",
+            background: "#1E1E1E",
+            borderRadius: "12px",
+            padding: "14px 20px",
+            color: "#fff",
+            boxShadow: "0 8px 25px rgba(0,0,0,0.3)",
+            zIndex: 99999,
+            animation: "slideUp 0.4s ease-out",
+            borderLeft: "4px solid #22c55e", // hijau
+            minWidth: "300px",
+            maxWidth: "300px",
+          }}
+        >
+          {/* Ikon centang */}
+          <div
+            style={{
+              width: "28px",
+              height: "28px",
+              borderRadius: "50%",
+              background: "#22c55e33",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              marginRight: "12px",
+            }}
+          >
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              fill="none"
+              viewBox="0 0 24 24"
+              strokeWidth={2}
+              stroke="#22c55e"
+              style={{ width: "18px", height: "18px" }}
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                d="M5 13l4 4L19 7"
+              />
+            </svg>
+          </div>
+
+          {/* Pesan */}
+          <div style={{ flex: 1, fontWeight: "500", fontSize: "15px" }}>
+            {alertMessage}
           </div>
         </div>
       )}

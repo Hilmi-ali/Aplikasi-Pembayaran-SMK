@@ -21,3 +21,24 @@
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
+
+# ⛔️ Jangan upload file environment
+.env
+
+# ⛔️ Node modules (library bawaan npm)
+node_modules/
+
+# ⛔️ File build hasil deploy
+build/
+dist/
+
+# ⛔️ System / editor files
+.DS_Store
+Thumbs.db
+
+# ⛔️ Log dan cache
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.cache/
+

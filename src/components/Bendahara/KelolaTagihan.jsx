@@ -10,6 +10,7 @@ import {
   updateDoc,
   doc,
   getDoc,
+  orderBy,
   deleteDoc,
 } from "firebase/firestore";
 import { toast } from "react-toastify";
@@ -40,6 +41,40 @@ export default function KelolaTagihan() {
   const [form, setForm] = useState({ jenis: "", nominal: "" });
   const [modalTagihan, setModalTagihan] = useState(null);
   const [pendingPembayaran, setPendingPembayaran] = useState([]);
+  const [showTambahModal, setShowTambahModal] = useState(false);
+
+  const [tahunAjaranList, setTahunAjaranList] = useState([]);
+
+  const [modalBayar, setModalBayar] = useState(null);
+  const [formPembayaran, setFormPembayaran] = useState({
+    nominal: "",
+    metode: "cash",
+    tanggal: "",
+  });
+
+  // 🔹 Ambil semua tahun ajaran unik dari Firestore
+  useEffect(() => {
+    const fetchTahunAjaran = async () => {
+      try {
+        const q = query(
+          collection(db, "tagihan"),
+          orderBy("tahunAjaran", "asc")
+        );
+        const snapshot = await getDocs(q);
+        const tahunSet = new Set();
+        snapshot.forEach((doc) => {
+          const data = doc.data();
+          if (data.tahunAjaran) tahunSet.add(data.tahunAjaran);
+        });
+        setTahunAjaranList(Array.from(tahunSet));
+        console.log("🔥 Tahun ajaran ditemukan:", tahunSet);
+      } catch (error) {
+        console.error("Gagal memuat tahun ajaran:", error);
+      }
+    };
+
+    fetchTahunAjaran();
+  }, []);
 
   useEffect(() => {
     const fetchData = async () => {
@@ -92,39 +127,74 @@ export default function KelolaTagihan() {
     fetchData();
   }, [uid]);
 
-  // Tambah tagihan baru
-  const handleTambah = async (e) => {
-    e.preventDefault();
-    if (!form.jenis || !form.nominal) return;
+  // Tambah pembayaran manual
+  const handleTambahPembayaran = async (tagihanId) => {
+    if (!formPembayaran.nominal || isNaN(formPembayaran.nominal)) {
+      toast.error("Nominal tidak valid");
+      return;
+    }
+
+    try {
+      const pembayaranRef = collection(
+        db,
+        `tagihan/${tagihanId}/pendingPembayaran`
+      );
+      await addDoc(pembayaranRef, {
+        nominal: parseInt(formPembayaran.nominal, 10),
+        metode: formPembayaran.metode,
+        status: "menunggu",
+        tanggal: formPembayaran.tanggal
+          ? new Date(formPembayaran.tanggal)
+          : new Date(),
+      });
+
+      toast.success("Pembayaran berhasil ditambahkan ke pending!");
+      setModalBayar(null);
+      setFormPembayaran({ nominal: "", metode: "cash" });
+    } catch (err) {
+      console.error(err);
+      toast.error("Gagal menambahkan pembayaran");
+    }
+  };
+
+  // 🔹 Tambah tagihan baru
+  const handleTambahTagihan = async () => {
+    if (!form.jenis || !form.nominal || !form.tahunAjaran) {
+      toast.error("Lengkapi semua field sebelum menyimpan!");
+      return;
+    }
 
     try {
       const docRef = await addDoc(collection(db, "tagihan"), {
-        studentUID: uid,
         jenisTagihan: form.jenis,
         nominal: parseInt(form.nominal, 10),
-        status: "belum",
-        konfirmasi: false,
+        sisaTagihan: parseInt(form.nominal, 10),
         sudahBayar: 0,
-        tanggal: new Date().toISOString().split("T")[0],
+        status: "belum",
+        tahunAjaran: form.tahunAjaran,
+        tanggalBuat: new Date(),
       });
 
-      const newTagihan = {
-        id: docRef.id,
-        jenisTagihan: form.jenis,
-        nominal: parseInt(form.nominal, 10),
-        sudahBayar: 0,
-        sisaTagihan: parseInt(form.nominal, 10),
-        status: "belum",
-        tanggal: new Date().toISOString().split("T")[0],
-        pembayaranPending: [],
-      };
+      setTagihanList((prev) => [
+        ...prev,
+        {
+          id: docRef.id,
+          jenisTagihan: form.jenis,
+          nominal: parseInt(form.nominal, 10),
+          sisaTagihan: parseInt(form.nominal, 10),
+          sudahBayar: 0,
+          status: "belum",
+          tahunAjaran: form.tahunAjaran,
+          tanggalBuat: new Date(),
+        },
+      ]);
 
-      setTagihanList((prev) => [...prev, newTagihan]);
-      setForm({ jenis: "", nominal: "" });
+      setShowTambahModal(false);
+      setForm({ jenis: "", nominal: "", tahunAjaran: "" });
       toast.success("Tagihan berhasil ditambahkan!");
-    } catch (err) {
-      console.error(err);
-      toast.error("Gagal menambahkan tagihan");
+    } catch (error) {
+      console.error("Gagal menambahkan tagihan:", error);
+      toast.error("Terjadi kesalahan saat menambahkan tagihan");
     }
   };
 
@@ -228,80 +298,280 @@ export default function KelolaTagihan() {
   return (
     <div style={styles.page}>
       <div style={styles.container}>
-        <h2 style={styles.heading}>Kelola Tagihan</h2>
-
+        {/* --- INFO SISWA --- */}
         {siswa && (
           <div style={styles.infoBox}>
-            <p>
-              <strong>Nama:</strong> {siswa.nama}
-            </p>
-            <p>
-              <strong>NIS:</strong> {siswa.nis}
-            </p>
+            <div>
+              <h2 style={styles.heading}>Kelola Tagihan </h2>
+              <h3 style={styles.siswaNama}>
+                {siswa.nama} ({siswa.nis})
+              </h3>
+              {/* <p style={styles.siswaInfo}>NIS: </p> */}
+            </div>
             <button style={styles.backBtn} onClick={handleCloseKelola}>
-              ← Kembali
+              Tutup
             </button>
           </div>
         )}
+        {/* --- DAFTAR TAGIHAN --- */}
+        <div style={styles.tableContainer}>
+          {/* --- STATISTIK --- */}
+          <div style={styles.statsContainer}>
+            <div style={{ ...styles.statCard, background: "#2a2a2a" }}>
+              <h4 style={styles.statTitle}>Total Tagihan</h4>
 
-        <form onSubmit={handleTambah} style={styles.form}>
-          <input
-            type="text"
-            placeholder="Jenis Tagihan (misal: SPP)"
-            value={form.jenis}
-            onChange={(e) => setForm({ ...form, jenis: e.target.value })}
-            required
-            style={styles.input}
-          />
-          <input
-            type="number"
-            placeholder="Nominal (contoh: 350000)"
-            value={form.nominal}
-            onChange={(e) => setForm({ ...form, nominal: e.target.value })}
-            required
-            style={styles.input}
-          />
-          <button type="submit" style={styles.addBtn}>
-            + Tambah Tagihan
-          </button>
-        </form>
+              <p style={styles.statValue}>
+                {formatRupiah(
+                  tagihanList.reduce((sum, t) => sum + (t.nominal || 0), 0)
+                )}
+              </p>
+            </div>
+            <div style={{ ...styles.statCard, background: "#2a2a2a" }}>
+              <h4 style={styles.statTitle}>Sudah Dibayar</h4>
+              <p style={styles.statValue}>
+                {formatRupiah(
+                  tagihanList.reduce((sum, t) => sum + (t.sudahBayar || 0), 0)
+                )}
+              </p>
+            </div>
+            <div style={{ ...styles.statCard, background: "#2a2a2a" }}>
+              <h4 style={styles.statTitle}>Belum Lunas</h4>
+              <p style={{ ...styles.statValue, color: "#ff453a" }}>
+                {tagihanList.filter((t) => t.status !== "lunas").length} item
+              </p>
+            </div>
+          </div>
+          <div style={styles.tableHeader}>
+            <h3 style={{ margin: 0 }}>Daftar Tagihan</h3>
+            <button
+              style={styles.addBtn}
+              onClick={() => setShowTambahModal(true)}
+            >
+              + Tambah Tagihan
+            </button>
+          </div>
 
-        <div style={styles.listBox}>
-          <h3 style={styles.subheading}>Daftar Tagihan</h3>
           {tagihanList.length === 0 ? (
             <p style={styles.emptyText}>Belum ada tagihan.</p>
           ) : (
-            <ul style={styles.list}>
-              {tagihanList.map((item) => (
-                <li
-                  key={item.id}
-                  style={styles.listItem}
-                  onClick={() => handleBukaModal(item)}
+            <table style={styles.table}>
+              <thead>
+                <tr
+                  style={{
+                    textAlign: "left",
+                    position: "relative",
+                    left: 8,
+                    fontSize: 18,
+                    color: "#a5a5a5ff",
+                  }}
                 >
-                  <div>
-                    <strong>{item.jenisTagihan}</strong> -{" "}
-                    {formatRupiah(item.nominal)}
-                    <br />
-                    <small>
-                      Total: {formatRupiah(item.nominal)} | Sudah Bayar:{" "}
-                      {formatRupiah(item.sudahBayar)} | Sisa:{" "}
+                  <th>Jenis</th>
+                  <th>Total</th>
+                  <th>Sudah Bayar</th>
+                  <th>Sisa</th>
+                  <th>Status</th>
+                  <th>Aksi</th>
+                </tr>
+              </thead>
+              <tbody>
+                {tagihanList.map((item, index) => (
+                  <tr
+                    key={item.id}
+                    style={{
+                      ...styles.row,
+                      borderBottom:
+                        index === tagihanList.length - 1
+                          ? "none"
+                          : "1px solid #3a3a3c", // garis antar item
+                    }}
+                    onClick={() => handleBukaModal(item)}
+                  >
+                    <td style={{ padding: "12px 10px" }}>
+                      {item.jenisTagihan}
+                    </td>
+                    <td style={{ padding: "12px 10px" }}>
+                      {formatRupiah(item.nominal)}
+                    </td>
+                    <td style={{ padding: "12px 10px" }}>
+                      {formatRupiah(item.sudahBayar)}
+                    </td>
+                    <td style={{ padding: "12px 10px" }}>
                       {formatRupiah(item.sisaTagihan)}
-                    </small>
-                    <br />
-                    <span
-                      style={
-                        item.status === "lunas" ? styles.lunas : styles.belum
-                      }
-                    >
-                      {item.status.toUpperCase()}
-                    </span>
-                  </div>
-                </li>
-              ))}
-            </ul>
+                    </td>
+                    <td style={{ padding: "12px 10px" }}>
+                      <span
+                        style={
+                          item.status === "lunas"
+                            ? styles.statusLunas
+                            : styles.statusBelum
+                        }
+                      >
+                        {item.status.toUpperCase()}
+                      </span>
+                    </td>
+                    <td>
+                      <button
+                        style={styles.payBtn}
+                        onClick={(e) => {
+                          e.stopPropagation(); // ✅ hentikan event agar tidak buka modalTagihan
+                          setModalBayar(item); // langsung buka modal bayar
+                        }}
+                      >
+                        Bayar
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           )}
         </div>
       </div>
+      {showTambahModal && (
+        <div style={styles.modalOverlay}>
+          <div style={styles.modalBox}>
+            <h2>Tambah Tagihan</h2>
+
+            {/* Jenis Tagihan */}
+
+            <input
+              type="text"
+              placeholder="Jenis Tagihan"
+              value={form.jenis}
+              onChange={(e) => setForm({ ...form, jenis: e.target.value })}
+              style={styles.inputTambah}
+            />
+
+            {/* Nominal */}
+
+            <input
+              type="number"
+              placeholder="Nominal"
+              value={form.nominal}
+              onChange={(e) => setForm({ ...form, nominal: e.target.value })}
+              style={styles.inputTambah}
+            />
+            <br />
+
+            {/* Dropdown Tahun Ajaran */}
+
+            <select
+              value={form.tahunAjaran}
+              onChange={(e) =>
+                setForm({ ...form, tahunAjaran: e.target.value })
+              }
+              style={styles.inputTambah}
+            >
+              <option value="" style={{ color: "#fff" }}>
+                Pilih Tahun Ajaran
+              </option>
+              {tahunAjaranList.map((ta, i) => (
+                <option key={i} value={ta}>
+                  {ta}
+                </option>
+              ))}
+            </select>
+
+            {/* Tombol */}
+            <div
+              style={{
+                display: "flex",
+                gap: "10px",
+                marginTop: "16px",
+                alignItems: "center",
+                justifyContent: "flex-end",
+              }}
+            >
+              <button
+                onClick={() => setShowTambahModal(false)}
+                style={styles.cancelBtn}
+              >
+                Batal
+              </button>
+              <button onClick={handleTambahTagihan} style={styles.saveBtn}>
+                Simpan
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {modalBayar && (
+        <div style={styles.modalOverlay} onClick={() => setModalBayar(null)}>
+          <div style={styles.modalContent} onClick={(e) => e.stopPropagation()}>
+            <h3 style={styles.modalTitle}>
+              Tambah Pembayaran
+              <span style={{ color: "#0a84ff", fontWeight: "bold" }}>
+                {" "}
+                - {modalBayar.jenisTagihan}
+              </span>
+            </h3>
+
+            <div style={styles.modalBody}>
+              <p style={{ fontSize: "14px", marginBottom: 8 }}>
+                <strong>Tagihan:</strong>{" "}
+                <span style={{ color: "#ffcc00", fontWeight: "bold" }}>
+                  Rp {formatRupiah(modalBayar.sisaTagihan)}
+                </span>
+              </p>
+
+              <input
+                type="number"
+                placeholder="Nominal pembayaran"
+                value={formPembayaran.nominal}
+                onChange={(e) =>
+                  setFormPembayaran({
+                    ...formPembayaran,
+                    nominal: e.target.value,
+                  })
+                }
+                style={styles.input}
+              />
+
+              <select
+                value={formPembayaran.metode}
+                onChange={(e) =>
+                  setFormPembayaran({
+                    ...formPembayaran,
+                    metode: e.target.value,
+                  })
+                }
+                style={styles.input}
+              >
+                <option value="cash">Cash</option>
+                <option value="transfer">Transfer</option>
+              </select>
+
+              <input
+                type="datetime-local"
+                value={formPembayaran.tanggal}
+                onChange={(e) =>
+                  setFormPembayaran({
+                    ...formPembayaran,
+                    tanggal: e.target.value,
+                  })
+                }
+                style={styles.input}
+              />
+
+              <div style={styles.modalFooter}>
+                <button
+                  style={styles.cancelBtn}
+                  onClick={() => setModalBayar(null)}
+                >
+                  Batal
+                </button>
+                <button
+                  style={styles.saveBtn}
+                  onClick={() => handleTambahPembayaran(modalBayar.id)}
+                >
+                  Simpan
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Modal pembayaran */}
       {modalTagihan && (
@@ -367,8 +637,8 @@ export default function KelolaTagihan() {
                           padding: "6px 10px",
                           borderRadius: 5,
                           border: "none",
-                          backgroundColor: "#0af",
-                          color: "#121212",
+                          backgroundColor: "rgba(0, 59, 143, 1)",
+                          color: "#ffffffff",
                           cursor: "pointer",
                         }}
                         onClick={() =>
@@ -421,43 +691,66 @@ export default function KelolaTagihan() {
 // Styles
 const styles = {
   page: {
-    backgroundColor: "#1c1c1e",
+    backgroundColor: "#121212",
     minHeight: "100vh",
-    padding: "30px 20px",
+    padding: "10px 10px",
     color: "#f1f1f1",
     fontFamily: "Segoe UI, sans-serif",
   },
   container: {
-    maxWidth: "700px",
+    maxWidth: "1000px",
     margin: "auto",
-    backgroundColor: "#2c2c2e",
-    padding: "30px",
-    borderRadius: "10px",
-    boxShadow: "0 0 10px rgba(255,255,255,0.1)",
   },
   heading: {
-    marginBottom: "20px",
-    fontSize: "24px",
-    borderBottom: "1px solid #444",
-    paddingBottom: "10px",
+    fontSize: 26,
+    fontWeight: 600,
+    marginBottom: 25,
+    textAlign: "center",
   },
   infoBox: {
-    marginBottom: "30px",
-    backgroundColor: "#3a3a3c",
-    padding: "15px 20px",
-    borderRadius: "6px",
-    fontSize: "16px",
+    background: "#1e1e1e",
+    display: "flex",
+    justifyContent: "space-between",
+    alignItems: "center",
+    padding: "5px 15px",
+    borderRadius: 10,
+    marginBottom: 10,
+  },
+  row: {
+    cursor: "pointer",
+    transition: "background 0.2s",
+    position: "relative",
+    top: 7,
   },
   backBtn: {
-    marginTop: "15px",
+    // marginTop: "15px",
     padding: "8px 12px",
-    backgroundColor: "#444",
-    color: "#fff",
+    backgroundColor: "#e11a1aff",
+    color: "#ffffffff",
     border: "none",
     borderRadius: "5px",
+    marginBottom: 80,
     cursor: "pointer",
   },
   form: { display: "flex", flexDirection: "column", marginBottom: "30px" },
+  addBox: {
+    display: "flex",
+    gap: 10,
+    background: "#1e1e1e",
+    padding: 15,
+    borderRadius: 8,
+    marginBottom: 25,
+  },
+  inputTambah: {
+    width: "93%",
+    padding: "8px",
+    backgroundColor: "#1c1c1e",
+    marginTop: "6px",
+    marginBottom: "12px",
+    color: "#fff",
+    borderRadius: "6px",
+    border: "1px solid #ccc",
+  },
   input: {
     marginBottom: "10px",
     padding: "10px",
@@ -468,17 +761,30 @@ const styles = {
     fontSize: "16px",
   },
   addBtn: {
-    padding: "10px",
+    padding: "10px 14px",
     backgroundColor: "#0a84ff",
     color: "#fff",
     border: "none",
-    borderRadius: "6px",
+    borderRadius: 6,
+    position: "relative",
+    left: "650px",
     fontWeight: "bold",
     cursor: "pointer",
+    transition: "0.3s",
+  },
+  actionBox: {
+    display: "flex",
+    justifyContent: "flex-end",
+    marginBottom: "20px",
   },
   listBox: { marginTop: "20px" },
   subheading: { fontSize: "20px", marginBottom: "10px" },
-  emptyText: { color: "#aaa", fontStyle: "italic" },
+  emptyText: {
+    color: "#aaa",
+    fontStyle: "italic",
+    textAlign: "center",
+    marginTop: 20,
+  },
   list: { listStyle: "none", paddingLeft: 0 },
   listItem: {
     backgroundColor: "#3a3a3c",
@@ -492,4 +798,160 @@ const styles = {
   },
   lunas: { color: "#32d74b", fontWeight: "bold" },
   belum: { color: "#ff453a", fontWeight: "bold" },
+  payBtn: {
+    padding: "6px 10px",
+    backgroundColor: "#0a84ff",
+    color: "#fff",
+    border: "none",
+    borderRadius: "6px",
+    cursor: "pointer",
+    marginLeft: 10,
+  },
+  th: {
+    padding: "12px 10px",
+    textAlign: "left",
+    borderBottom: "2px solid #7c7c7cff",
+    color: "#aaa",
+  },
+  td: {
+    padding: "12px 10px",
+  },
+  modalOverlay: {
+    position: "fixed",
+    top: 0,
+    left: 0,
+    width: "100vw",
+    height: "100vh",
+    background: "rgba(0, 0, 0, 0.7)",
+    display: "flex",
+    justifyContent: "center",
+    alignItems: "center",
+    zIndex: 9999,
+    animation: "fadeIn 0.2s ease-in-out",
+  },
+  modalContent: {
+    background: "#1e1e1e",
+    padding: "24px 28px",
+    borderRadius: 12,
+    minWidth: 340,
+    maxWidth: "90%",
+    color: "#fff",
+    boxShadow: "0 10px 25px rgba(0,0,0,0.4)",
+    animation: "scaleIn 0.25s ease-in-out",
+  },
+  modalTitle: {
+    fontSize: 18,
+    fontWeight: 600,
+    marginBottom: 16,
+    borderBottom: "1px solid #333",
+    paddingBottom: 10,
+    textAlign: "center",
+  },
+  modalBox: {
+    backgroundColor: "#1c1c1e",
+    padding: "24px",
+    borderRadius: "12px",
+    width: "320px",
+    boxShadow: "0 0 12px rgba(0,0,0,0.2)",
+  },
+  modalBody: {
+    display: "flex",
+    flexDirection: "column",
+    gap: 12,
+  },
+  input: {
+    padding: "10px 12px",
+    borderRadius: 6,
+    border: "1px solid #444",
+    background: "#1c1c1e",
+    color: "#fff",
+    fontSize: 15,
+    outline: "none",
+    transition: "border 0.2s ease",
+  },
+  modalFooter: {
+    display: "flex",
+    justifyContent: "flex-end",
+    gap: 10,
+    marginTop: 20,
+  },
+  cancelBtn: {
+    padding: "10px 14px",
+    backgroundColor: "#444",
+    color: "#fff",
+    border: "none",
+    borderRadius: 6,
+    cursor: "pointer",
+    transition: "background 0.2s",
+  },
+  saveBtn: {
+    padding: "10px 14px",
+    backgroundColor: "#0a84ff",
+    color: "#fff",
+    border: "none",
+    borderRadius: 6,
+    fontWeight: "bold",
+    cursor: "pointer",
+    transition: "background 0.2s, transform 0.1s",
+  },
+  siswaNama: {
+    fontSize: 20,
+    fontWeight: 600,
+  },
+  siswaInfo: {
+    color: "#aaa",
+  },
+  statsContainer: {
+    display: "flex",
+    gap: 10,
+
+    marginBottom: 10,
+    flexWrap: "wrap",
+  },
+  statCard: {
+    flex: 1,
+    height: "70px",
+    borderRadius: 10,
+    padding: "10px 15px",
+    background: "#1c1c1c",
+    textAlign: "center",
+    boxShadow: "0 0 10px rgba(0,0,0,0.5)",
+  },
+  statTitle: {
+    fontSize: 12,
+    position: "relative",
+    bottom: "12px",
+    color: "#bbb",
+  },
+  statValue: {
+    position: "relative",
+    bottom: "17px",
+    fontSize: 17,
+    fontWeight: 700,
+    color: "#0a84ff",
+  },
+  tableContainer: {
+    background: "#1e1e1e",
+    borderRadius: 10,
+    padding: "20px 25px",
+    boxShadow: "0 0 10px rgba(0,0,0,0.5)",
+  },
+  tableHeader: {
+    borderBottom: "1px solid #333",
+    marginBottom: 15,
+    display: "flex",
+    paddingBottom: 10,
+  },
+  table: {
+    width: "100%",
+    borderCollapse: "collapse",
+  },
+  statusBelum: {
+    color: "#ff453a",
+    fontWeight: "bold",
+  },
+  statusLunas: {
+    color: "#32d74b",
+    fontWeight: "bold",
+  },
 };

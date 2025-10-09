@@ -20,6 +20,49 @@ export default function RiwayatSiswa({ tagihanList, userData }) {
     if (nominal === undefined || nominal === null) return "Rp 0";
     return "Rp " + Number(nominal).toLocaleString("id-ID");
   };
+  // Ambil ulang status tagihan dari Firestore biar selalu update
+  useEffect(() => {
+    const fetchTagihanWithStatus = async () => {
+      try {
+        const updatedList = [];
+        for (const t of tagihanList) {
+          const docSnap = await getDocs(
+            collection(db, "tagihan", t.id, "riwayatPembayaran")
+          );
+
+          let totalBayar = 0;
+          docSnap.forEach((d) => {
+            totalBayar += d.data().nominal || 0;
+          });
+
+          const sisa = (t.nominal || 0) - totalBayar;
+          const statusTerbaru = sisa <= 0 ? "lunas" : "belum";
+
+          updatedList.push({ ...t, status: statusTerbaru });
+        }
+
+        const grouped = {};
+        updatedList.forEach((tagihan) => {
+          const tahun = tagihan.tahunAjaran || "Tanpa Tahun";
+          if (!grouped[tahun]) grouped[tahun] = [];
+          grouped[tahun].push(tagihan);
+        });
+
+        setGroupedRiwayat(grouped);
+        setLoading(false);
+      } catch (err) {
+        console.error("Gagal memuat status tagihan:", err);
+        setLoading(false);
+      }
+    };
+
+    if (tagihanList.length > 0) {
+      fetchTagihanWithStatus();
+    } else {
+      setGroupedRiwayat({});
+      setLoading(false);
+    }
+  }, [tagihanList]);
 
   // Kelompokkan tagihan berdasarkan tahun ajaran
   useEffect(() => {
@@ -56,6 +99,8 @@ export default function RiwayatSiswa({ tagihanList, userData }) {
         }
         return { id: doc.id, ...d, tanggalStr };
       });
+      console.log("Data Riwayat Pembayaran:", data);
+
       setRiwayatPembayaran(data);
       setSelectedTagihan(tagihan);
       setShowRiwayat(true);
@@ -70,7 +115,9 @@ export default function RiwayatSiswa({ tagihanList, userData }) {
 
   return (
     <div style={{ padding: 0 }}>
-      <h2 style={{ marginBottom: 15, fontSize: 16 }}>Riwayat Pembayaran</h2>
+      <h2 style={{ marginBottom: 15, fontSize: 16, fontWeight: "600" }}>
+        Riwayat Pembayaran
+      </h2>
       {Object.keys(groupedRiwayat).map((tahun) => (
         <div key={tahun} style={{ marginBottom: 20 }}>
           {/* Header Tahun Ajaran */}
@@ -356,6 +403,18 @@ export default function RiwayatSiswa({ tagihanList, userData }) {
               >
                 {selectedRiwayat.metode}
               </p>
+              {selectedRiwayat.jenisBeasiswa && (
+                <p
+                  style={{
+                    marginTop: 8,
+                    fontSize: 14,
+                    color: "#80ff80",
+                    fontWeight: "600",
+                  }}
+                >
+                  {selectedRiwayat.jenisBeasiswa}
+                </p>
+              )}
 
               <p
                 style={{

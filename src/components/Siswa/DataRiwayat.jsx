@@ -3,6 +3,7 @@ import React, { useEffect, useState } from "react";
 import { useNavigate, useParams, useLocation } from "react-router-dom";
 import { db } from "../../firebase";
 import { collection, getDocs } from "firebase/firestore";
+import "@fontsource/inter-tight";
 
 export default function DataRiwayat() {
   const navigate = useNavigate();
@@ -234,7 +235,7 @@ const styles = {
   container: {
     display: "flex",
     minHeight: "100vh",
-    fontFamily: "Segoe UI, sans-serif",
+    fontFamily: '"Inter Tight", sans-serif',
     backgroundColor: "#1c1c1e",
     color: "#f1f1f1",
   },

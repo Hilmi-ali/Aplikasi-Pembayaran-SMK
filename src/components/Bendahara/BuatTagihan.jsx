@@ -95,9 +95,13 @@ export default function BuatTagihan() {
 
   return (
     <div
-      style={{ padding: 20, backgroundColor: "#1c1c1e", minHeight: "100vh" }}
+      style={{
+        padding: "0px 20px",
+        backgroundColor: "#0C0C0C",
+        minHeight: "100vh",
+      }}
     >
-      <h2 style={{ color: "#fff", marginBottom: 15 }}>Buat Tagihan Massal</h2>
+      <h2 style={{ color: "#fff", marginBottom: 15 }}>Buat Tagihan Kolektif</h2>
 
       {/* Tombol Buat Tagihan Baru */}
       <button
@@ -132,7 +136,7 @@ export default function BuatTagihan() {
           padding: 8,
           borderRadius: 5,
           border: "1px solid #555",
-          backgroundColor: "#333",
+          backgroundColor: "#0C0C0C",
           color: "#eee",
           marginBottom: 20,
         }}
@@ -148,10 +152,11 @@ export default function BuatTagihan() {
       {/* Daftar Tagihan */}
       <div
         style={{
-          backgroundColor: "#2c2c2e",
+          backgroundColor: "#0C0C0C",
           padding: 20,
           borderRadius: 10,
           boxShadow: "0 0 10px rgba(0,0,0,0.3)",
+          border: "1px solid #555",
         }}
       >
         {tagihanList.length === 0 ? (

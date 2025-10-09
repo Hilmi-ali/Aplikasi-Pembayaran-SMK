@@ -1,25 +1,35 @@
 // Login.jsx
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { db } from "../firebase";
 import { collection, query, where, getDocs } from "firebase/firestore";
 import { useNavigate } from "react-router-dom";
-import { color } from "framer-motion";
+import { color, hover } from "framer-motion";
+import { FaUserCircle } from "react-icons/fa";
 
 export default function Login() {
   const [nis, setNis] = useState("");
   const [error, setError] = useState("");
+
+  // 🔹 State modal admin
+  const [showAdminModal, setShowAdminModal] = useState(false);
+  const [adminCode, setAdminCode] = useState("");
+  const [adminError, setAdminError] = useState("");
   const navigate = useNavigate();
+  // 🔹 State untuk cek layar
+  const [isDesktop, setIsDesktop] = useState(window.innerWidth >= 768);
+
+  // 🔹 Update state saat layar di-resize
+  useEffect(() => {
+    const handleResize = () => {
+      setIsDesktop(window.innerWidth >= 768);
+    };
+    window.addEventListener("resize", handleResize);
+    return () => window.removeEventListener("resize", handleResize);
+  }, []);
 
   const handleLogin = async (e) => {
     e.preventDefault();
     try {
-      // 🔹 Role bendahara pakai kode khusus
-      if (nis === "RIZKI00") {
-        navigate("/dashboard-bendahara");
-        return;
-      }
-
-      // 🔹 Query siswa di Firestore
       const q = query(collection(db, "students"), where("nis", "==", nis));
       const snap = await getDocs(q);
 
@@ -31,10 +41,7 @@ export default function Login() {
       const userDoc = snap.docs[0];
       const userData = { ...userDoc.data(), id: userDoc.id };
 
-      // 🔹 Simpan session di sessionStorage
       sessionStorage.setItem("studentSession", JSON.stringify(userData));
-
-      // Navigasi ke dashboard siswa
       navigate("/dashboard-siswa");
     } catch (err) {
       console.error(err);
@@ -42,10 +49,31 @@ export default function Login() {
     }
   };
 
+  // 🔹 Login admin
+  const handleAdminLogin = (e) => {
+    e.preventDefault();
+    if (adminCode === "RIZKI00") {
+      setAdminError("");
+      setShowAdminModal(false);
+      navigate("/dashboard-bendahara");
+    } else {
+      setAdminError("Kode admin salah");
+    }
+  };
+
+  useEffect(() => {
+    // ❌ Nonaktifkan scroll body
+    document.body.style.overflow = "hidden";
+    return () => {
+      // ✅ Kembalikan scroll normal ketika pindah halaman
+      document.body.style.overflow = "auto";
+    };
+  }, []);
   return (
     <div style={styles.pageContainer}>
+      {/* Form siswa */}
       <form onSubmit={handleLogin} style={styles.formContainer}>
-        <h2 style={styles.title}>Login</h2>
+        <h2 style={styles.title}>LOGIN</h2>
         <input
           type="text"
           placeholder="Masukkan NIS"
@@ -55,15 +83,58 @@ export default function Login() {
           style={styles.input}
         />
         <button type="submit" style={styles.button}>
-          Masuk
+          MASUK
         </button>
         {error && <p style={styles.message}>{error}</p>}
       </form>
+
+      {/* 🔹 Icon admin hanya muncul di desktop */}
+      {isDesktop && (
+        <div style={styles.adminIcon} onClick={() => setShowAdminModal(true)}>
+          <FaUserCircle size={40} color="#e6e6e6ff" />
+        </div>
+      )}
+
+      {/* 🔹 Modal login admin */}
+      {showAdminModal && (
+        <div
+          style={styles.modalOverlay}
+          onClick={() => setShowAdminModal(false)}
+        >
+          <div
+            style={styles.modalBox}
+            onClick={(e) => e.stopPropagation()} // biar klik dalam modal ga nutup
+          >
+            <h3
+              style={{
+                color: "#fff",
+                marginBottom: "15px",
+                textAlign: "center",
+                fontSize: "18px",
+              }}
+            >
+              LOGIN ADMIN
+            </h3>
+            <form onSubmit={handleAdminLogin}>
+              <input
+                type="password"
+                placeholder="Masukkan kode admin"
+                value={adminCode}
+                onChange={(e) => setAdminCode(e.target.value)}
+                style={styles.input}
+              />
+              <button type="submit" style={styles.button}>
+                MASUK
+              </button>
+            </form>
+            {adminError && <p style={styles.message}>{adminError}</p>}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
 
-// Styles sama seperti sebelumnya
 const styles = {
   pageContainer: {
     height: "100vh",
@@ -72,17 +143,26 @@ const styles = {
     alignItems: "center",
     backgroundColor: "#1d1d1dff",
     padding: "20px",
+
+    position: "relative",
   },
   formContainer: {
     backgroundColor: "#151515ff",
     padding: "30px 40px",
     borderRadius: "8px",
     boxShadow: "0 4px 12px rgba(50, 50, 50, 0.1)",
-    width: "320px",
+    width: "260px",
+    bottom: 40,
+    position: "relative",
     boxSizing: "border-box",
     border: "1px solid rgba(63, 63, 63, 0.6)",
   },
-  title: { marginBottom: "24px", textAlign: "center", color: "#fff" },
+  title: {
+    marginBottom: "24px",
+    textAlign: "center",
+    color: "#fff",
+    fontSize: "17px",
+  },
   input: {
     width: "100%",
     padding: "12px 15px",
@@ -90,6 +170,7 @@ const styles = {
     borderRadius: "6px",
     backgroundColor: "#1d1d1dff",
     color: "#fff",
+    height: "40px",
     border: "1px solid #ccc",
     fontSize: "16px",
     boxSizing: "border-box",
@@ -100,15 +181,44 @@ const styles = {
     padding: "12px",
     backgroundColor: "#CEFE06",
     border: "none",
+    height: "40px",
     borderRadius: "6px",
-    color: "#000",
-    fontSize: "16px",
+    color: "#000000ff",
+    fontSize: "13px",
     cursor: "pointer",
     fontWeight: "bold",
+  },
+  buttonHover: {
+    backgroundColor: "#e1e1e1ff",
   },
   message: {
     marginTop: "15px",
     textAlign: "center",
     color: "#e74c3c",
+  },
+  adminIcon: {
+    position: "absolute",
+    bottom: "20px",
+    left: "20px",
+    cursor: "pointer",
+  },
+  modalOverlay: {
+    position: "fixed",
+    top: 0,
+    left: 0,
+    width: "100vw",
+    height: "100vh",
+    backgroundColor: "rgba(0,0,0,0.6)",
+    display: "flex",
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  modalBox: {
+    backgroundColor: "#151515ff",
+    padding: "25px",
+    borderRadius: "8px",
+    width: "280px",
+    boxShadow: "0 4px 12px rgba(0,0,0,0.3)",
+    border: "1px solid rgba(63,63,63,0.6)",
   },
 };

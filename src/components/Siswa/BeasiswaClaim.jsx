@@ -1,51 +1,68 @@
 import React, { useEffect, useState } from "react";
 import {
   collection,
+  addDoc,
   query,
   where,
   getDocs,
   doc,
   updateDoc,
-  arrayUnion,
 } from "firebase/firestore";
 import { db } from "../../firebase";
+import Snackbar from "@mui/material/Snackbar";
+import MuiAlert from "@mui/material/Alert";
+
+const Alert = React.forwardRef(function Alert(props, ref) {
+  return <MuiAlert elevation={6} ref={ref} variant="filled" {...props} />;
+});
 
 export default function BeasiswaClaim({ studentUID }) {
   const [beasiswaList, setBeasiswaList] = useState([]);
   const [loading, setLoading] = useState(true);
+  // 🔔 state alert
+  const [alertOpen, setAlertOpen] = useState(false);
+  const [alertType, setAlertType] = useState("success"); // success | error | warning | info
+  const [alertMessage, setAlertMessage] = useState("");
+
+  const showAlert = (message, type = "success") => {
+    setAlertMessage(message);
+    setAlertType(type);
+    setAlertOpen(true);
+  };
+
+  const handleCloseAlert = (event, reason) => {
+    if (reason === "clickaway") return;
+    setAlertOpen(false);
+  };
 
   // 🔄 Fetch semua beasiswa untuk siswa ini
   useEffect(() => {
     const fetchBeasiswa = async () => {
       if (!studentUID) {
         console.warn("⚠ studentUID kosong, skip fetch beasiswa");
-        setLoading(false); // supaya tidak stuck loading
+        setLoading(false);
         return;
       }
 
       try {
-        console.log("🔍 Fetching beasiswa untuk siswa:", studentUID);
-
         const q = query(
           collection(db, "beasiswa"),
           where("studentUID", "==", studentUID)
         );
-
         const snapshot = await getDocs(q);
 
         if (snapshot.empty) {
-          console.log("❌ Tidak ada beasiswa untuk siswa ini.");
           setBeasiswaList([]);
         } else {
           const data = snapshot.docs.map((doc) => ({
             id: doc.id,
             ...doc.data(),
           }));
-          console.log("✅ Beasiswa ditemukan:", data);
           setBeasiswaList(data);
         }
       } catch (error) {
         console.error("🔥 Gagal fetch beasiswa:", error);
+        showAlert("Gagal memuat data beasiswa", "error");
       } finally {
         setLoading(false);
       }
@@ -54,7 +71,6 @@ export default function BeasiswaClaim({ studentUID }) {
     fetchBeasiswa();
   }, [studentUID]);
 
-  // 🔄 Fungsi klaim beasiswa + update tagihan
   const handleKlaim = async (beasiswa) => {
     try {
       if (beasiswa.status === "sudah_diklaim") return;
@@ -64,63 +80,103 @@ export default function BeasiswaClaim({ studentUID }) {
         status: "sudah_diklaim",
       });
 
-      // 2️⃣ Cari tagihan SPP dari koleksi global
+      // 2️⃣ Ambil semua tagihan yang masih ada sisaTagihan > 0
       const q = query(
         collection(db, "tagihan"),
         where("studentUID", "==", studentUID),
-        where("jenisTagihan", "==", "SPP"),
         where("status", "==", "belum")
       );
-
       const snapshot = await getDocs(q);
 
       if (snapshot.empty) {
-        console.warn("⚠ Tidak ada tagihan SPP yang belum lunas.");
-      } else {
-        const tagihanDoc = snapshot.docs[0];
-        const tagihanData = tagihanDoc.data();
-
-        const nominalBaru = Math.max(tagihanData.nominal - beasiswa.nominal, 0);
-
-        await updateDoc(tagihanDoc.ref, {
-          nominal: nominalBaru,
-          lastUpdate: new Date(),
-          ...(nominalBaru === 0 && { status: "lunas" }),
-          historyBeasiswa: arrayUnion({
-            beasiswaId: beasiswa.id,
-            jenis: beasiswa.jenisBeasiswa,
-            nominal: beasiswa.nominal,
-            tanggal: new Date(),
-          }),
-        });
-
-        console.log("✅ Tagihan berhasil dikurangi.");
+        showAlert("Tidak ada tagihan yang belum lunas.", "info");
+        return;
       }
 
-      // Update UI
+      const tagihanList = snapshot.docs.map((docSnap) => ({
+        id: docSnap.id,
+        ref: docSnap.ref,
+        ...docSnap.data(),
+      }));
+
+      let sisaBeasiswa = beasiswa.nominal;
+
+      for (let tagihan of tagihanList) {
+        if (sisaBeasiswa <= 0) break;
+        if ((tagihan.sisaTagihan ?? 0) <= 0) continue;
+
+        // 💡 Cek apakah beasiswa ini sudah pernah masuk ke riwayat tagihan ini
+        const riwayatSnap = await getDocs(
+          query(
+            collection(db, "tagihan", tagihan.id, "riwayatPembayaran"),
+            where("metode", "==", "beasiswa"),
+            where("keterangan", "==", beasiswa.jenisBeasiswa)
+          )
+        );
+
+        if (!riwayatSnap.empty) continue; // skip kalau sudah pernah masuk
+
+        let bayar = Math.min(sisaBeasiswa, tagihan.sisaTagihan ?? 0);
+        let sisaBaru = (tagihan.sisaTagihan ?? 0) - bayar;
+
+        // 3️⃣ Update tagihan (sisaTagihan & sudahBayar)
+        await updateDoc(tagihan.ref, {
+          sisaTagihan: sisaBaru,
+          sudahBayar: (tagihan.sudahBayar ?? 0) + bayar,
+          status: sisaBaru === 0 ? "lunas" : "belum",
+          lastUpdate: new Date(),
+        });
+
+        // 4️⃣ Simpan riwayat pembayaran
+        await addDoc(
+          collection(db, `tagihan/${tagihan.id}/riwayatPembayaran`),
+          {
+            keterangan: beasiswa.jenisBeasiswa,
+            metode: "beasiswa",
+            nominal: bayar,
+            siswaUID: studentUID,
+            status: "lunas",
+            tanggal: new Date(),
+            jenisTagihan: tagihan.jenisTagihan || "",
+            tahunAjaran: tagihan.tahunAjaran,
+            sisaTagihan: sisaBaru,
+          }
+        );
+
+        sisaBeasiswa -= bayar;
+      }
+
+      // 5️⃣ Update UI
       setBeasiswaList((prev) =>
         prev.map((b) =>
           b.id === beasiswa.id ? { ...b, status: "sudah_diklaim" } : b
         )
       );
 
-      alert(
-        `Beasiswa ${beasiswa.jenisBeasiswa} berhasil diklaim! 
-       Mengurangi tagihan Rp ${beasiswa.nominal.toLocaleString()}`
+      showAlert(
+        `Beasiswa ${
+          beasiswa.jenisBeasiswa
+        } berhasil diklaim! Total Rp ${beasiswa.nominal.toLocaleString()} dialokasikan.`,
+        "success"
       );
     } catch (error) {
       console.error("🔥 Gagal klaim beasiswa:", error);
-      alert("Terjadi kesalahan saat klaim beasiswa.");
+      showAlert("Terjadi kesalahan saat klaim beasiswa.");
     }
   };
 
   return (
     <div className="p-4">
-      <h2 style={{ fontSize: 18, fontWeight: 700 }}>Beasiswa</h2>
+      <h2 style={{ fontSize: 16, fontWeight: "600" }}>Beasiswa</h2>
 
-      {beasiswaList.length === 0 ? (
-        <p className="text-gray-600 text-sm text-center bg-white rounded-lg p-4 shadow">
-          Belum ada beasiswa untuk Anda.
+      {loading ? (
+        <p className="text-gray-500">Loading...</p>
+      ) : beasiswaList.length === 0 ? (
+        <p
+          className="text-gray-600 text-sm text-center bg-white rounded-lg p-4 shadow"
+          style={{ fontSize: 14 }}
+        >
+          Tidak ada Beasiswa
         </p>
       ) : (
         <div className="space-y-2">
@@ -128,34 +184,22 @@ export default function BeasiswaClaim({ studentUID }) {
             <div
               key={b.id}
               style={{
-                paddingLeft: "12px",
-                paddingRight: "12px",
-                border: "1px solid #fff134ff",
-                lineHeight: 0.6,
-                borderRadius: "15px",
+                padding: "12px",
+                border: "1px solid #fff134",
+                borderRadius: "12px",
                 backgroundColor: "#1b1b1b",
-                boxShadow: "0 1px 3px rgba(0,0,0,0.1)",
                 display: "flex",
                 justifyContent: "space-between",
                 alignItems: "center",
-                transform:
-                  b.status === "sudah_diklaim" ? "opacity(0.7)" : "none",
-                transition: "transform 0.2s ease",
+                opacity: b.status === "sudah_diklaim" ? 0.7 : 1,
               }}
-              onMouseEnter={(e) =>
-                (e.currentTarget.style.transform = "scale(1.01)")
-              }
-              onMouseLeave={(e) =>
-                (e.currentTarget.style.transform = "scale(1)")
-              }
             >
-              <div style={{ marginBottom: 8 }}>
+              <div>
                 <p>{b.jenisBeasiswa}</p>
                 <p style={{ fontWeight: "bold" }}>
                   Rp {b.nominal.toLocaleString()}
                 </p>
                 <p style={{ fontSize: 11 }}>
-                  {" "}
                   <span
                     className={`font-medium ${
                       b.status === "sudah_diklaim"
@@ -176,10 +220,9 @@ export default function BeasiswaClaim({ studentUID }) {
                   style={{
                     backgroundColor: "#CEFE06",
                     color: "#000",
-                    fontFamily: "sans-serif",
-                    padding: 7,
+                    padding: "6px 10px",
                     fontWeight: "bold",
-                    borderRadius: 5,
+                    borderRadius: "6px",
                   }}
                 >
                   Klaim
@@ -188,21 +231,34 @@ export default function BeasiswaClaim({ studentUID }) {
                 <button
                   disabled
                   style={{
-                    backgroundColor: "#4a4a4aff",
+                    backgroundColor: "#4a4a4a",
                     color: "white",
-                    fontFamily: "sans-serif",
-                    padding: 7,
+                    padding: "6px 10px",
                     fontWeight: "bold",
-                    borderRadius: 5,
+                    borderRadius: "6px",
                   }}
                 >
-                  Diklaim
+                  Sukses
                 </button>
               )}
             </div>
           ))}
         </div>
       )}
+      <Snackbar
+        open={alertOpen}
+        autoHideDuration={4000}
+        onClose={handleCloseAlert}
+        anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
+      >
+        <Alert
+          onClose={handleCloseAlert}
+          severity={alertType}
+          sx={{ width: "100%" }}
+        >
+          {alertMessage}
+        </Alert>
+      </Snackbar>
     </div>
   );
 }

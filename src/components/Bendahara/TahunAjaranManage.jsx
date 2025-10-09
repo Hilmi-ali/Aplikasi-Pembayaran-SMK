@@ -113,14 +113,14 @@ export default function TahunAjaranManage() {
 // Styles sama dengan DashboardBendahara
 const styles = {
   contentBox: {
-    backgroundColor: "#2c2c2e",
+    backgroundColor: "#0C0C0C",
     borderRadius: "10px",
-    padding: "25px",
+    padding: "0 25px",
     boxShadow: "0 0 10px rgba(255,255,255,0.05)",
   },
   pageTitle: {
     fontSize: "22px",
-    marginBottom: "20px",
+    marginBottom: "35px",
   },
   input: {
     flex: 1,

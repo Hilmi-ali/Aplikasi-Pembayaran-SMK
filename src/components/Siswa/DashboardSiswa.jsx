@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useRef } from "react";
 import {
   collection,
   query,
@@ -14,6 +14,7 @@ import { db } from "../../firebase";
 import { useNavigate } from "react-router-dom";
 import { toast } from "react-toastify";
 import "@fontsource/lexend";
+import "@fontsource/inter-tight";
 import RiwayatSiswa from "./RiwayatSiswa";
 import TagihanSiswa from "./TagihanSiswa";
 import BeasiswaSiswa from "./BeasiswaClaim";
@@ -36,6 +37,7 @@ export default function DashboardSiswa() {
   const [pendingList, setPendingList] = useState([]);
 
   const [isSidebarOpen, setIsSidebarOpen] = useState(window.innerWidth > 768);
+  const sidebarRef = useRef(null);
 
   const studentSession = JSON.parse(
     sessionStorage.getItem("studentSession") || "{}"
@@ -174,6 +176,35 @@ export default function DashboardSiswa() {
   const formatRupiah = (value) => {
     if (!value) return "0";
     return value.toLocaleString("id-ID");
+  };
+
+  // Tutup sidebar kalau klik di luar
+  useEffect(() => {
+    const handleClickOutside = (event) => {
+      if (
+        sidebarRef.current &&
+        !sidebarRef.current.contains(event.target) &&
+        window.innerWidth <= 768 && // hanya di HP/tab kecil
+        isSidebarOpen
+      ) {
+        setIsSidebarOpen(false);
+      }
+    };
+
+    document.addEventListener("mousedown", handleClickOutside);
+    document.addEventListener("touchstart", handleClickOutside);
+
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+      document.removeEventListener("touchstart", handleClickOutside);
+    };
+  }, [isSidebarOpen]);
+
+  const handleMenuClick = (menu) => {
+    setActiveMenu(menu);
+    if (windowWidth <= 768) {
+      setIsSidebarOpen(false);
+    }
   };
 
   // Item Beranda
@@ -337,6 +368,7 @@ export default function DashboardSiswa() {
         ☰
       </button>
       <aside
+        ref={sidebarRef}
         style={{
           ...styles.sidebar,
           transform:
@@ -355,7 +387,7 @@ export default function DashboardSiswa() {
                 ? styles.navButtonActive
                 : styles.navButton
             }
-            onClick={() => setActiveMenu("beranda")}
+            onClick={() => handleMenuClick("beranda")}
           >
             Beranda
           </button>
@@ -365,7 +397,7 @@ export default function DashboardSiswa() {
                 ? styles.navButtonActive
                 : styles.navButton
             }
-            onClick={() => setActiveMenu("tagihan")}
+            onClick={() => handleMenuClick("tagihan")}
           >
             Tagihan
           </button>
@@ -375,7 +407,7 @@ export default function DashboardSiswa() {
                 ? styles.navButtonActive
                 : styles.navButton
             }
-            onClick={() => setActiveMenu("riwayat")}
+            onClick={() => handleMenuClick("riwayat")}
           >
             Riwayat
           </button>
@@ -385,15 +417,16 @@ export default function DashboardSiswa() {
                 ? styles.navButtonActive
                 : styles.navButton
             }
-            onClick={() => setActiveMenu("beasiswa")}
+            onClick={() => handleMenuClick("beasiswa")}
           >
+            {" "}
             Beasiswa
           </button>
           <button
             style={
               activeMenu === "cara" ? styles.navButtonActive : styles.navButton
             }
-            onClick={() => setActiveMenu("cara")}
+            onClick={() => handleMenuClick("cara")}
           >
             Cara Bayar
           </button>
@@ -457,14 +490,14 @@ const styles = {
   pageContainer: {
     display: "flex",
     minHeight: "100vh",
-    backgroundColor: "#121212",
+    backgroundColor: "#000000",
     color: "#e0e0e0",
-    fontFamily: "'Lexend', Tahoma, Geneva, Verdana, sans-serif",
+    fontFamily: '"Inter Tight", sans-serif',
     flexDirection: "row",
   },
   sidebar: {
     width: 240,
-    backgroundColor: "#1f1f1f",
+    backgroundColor: "#000000",
     padding: 24,
     display: "flex",
     flexDirection: "column",
@@ -478,34 +511,34 @@ const styles = {
   },
   sidebarTitle: {
     color: "#fff",
-    fontWeight: "900",
-    fontSize: 22,
+    fontWeight: "500",
+    fontSize: 20,
     marginBottom: 24,
     letterSpacing: 1.5,
   },
   nav: {
     display: "flex",
     flexDirection: "column",
-    gap: 14,
+    gap: 10,
     flexGrow: 1,
   },
   navButton: {
-    backgroundColor: "#333",
-    border: "none",
+    backgroundColor: "#000000",
+    border: "1px solid rgba(75, 75, 75, 0.6)",
     color: "#ddd",
     padding: "14px 18px",
-    fontSize: 16,
-    borderRadius: 8,
+    fontSize: 14,
+    borderRadius: 12,
     cursor: "pointer",
     textAlign: "left",
     transition: "background-color 0.3s ease",
   },
   navButtonActive: {
     backgroundColor: "#CEFE06",
-    border: "none",
+    border: "",
     color: "#000",
     padding: "14px 18px",
-    fontSize: 16,
+    fontSize: 14,
     borderRadius: 8,
     cursor: "pointer",
     fontWeight: "700",
@@ -544,15 +577,15 @@ const styles = {
     display: "flex",
     gap: 20,
     color: "#fff",
-    fontSize: 11,
+    fontSize: 14,
     flexWrap: "wrap",
   },
   contentArea: {
     maxWidth: "100%",
   },
   sectionTitle: {
-    fontSize: 18,
-    fontWeight: "700",
+    fontSize: 16,
+    fontWeight: "600",
     marginBottom: 16,
     color: "#fff",
   },
@@ -625,7 +658,7 @@ const styles = {
     alignItems: "flex-start",
     justifyContent: "space-between",
     borderRadius: 12,
-    border: "1px solid rgba(63, 63, 63, 0.6)",
+    border: "1px solid #414141ff",
     padding: "12px 16px",
     boxShadow: "0 0 8px rgba(0,0,0,0.5)",
     cursor: "default",
@@ -636,13 +669,13 @@ const styles = {
     flexDirection: "column",
   },
   dashboardCardTitle: {
-    fontSize: 16,
+    fontSize: 14,
     fontWeight: "500",
     color: "#dee8ffff",
   },
   dashboardCardAmount: {
     fontSize: 15,
-    fontWeight: "700",
+    fontWeight: "500",
     color: "#f1ff32ff",
     marginTop: 8,
   },

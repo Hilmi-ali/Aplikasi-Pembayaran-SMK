@@ -7,6 +7,12 @@ import {
   orderBy,
 } from "firebase/firestore";
 import { db } from "../../firebase";
+import Snackbar from "@mui/material/Snackbar";
+import MuiAlert from "@mui/material/Alert";
+
+const Alert = React.forwardRef(function Alert(props, ref) {
+  return <MuiAlert elevation={6} ref={ref} variant="filled" {...props} />;
+});
 
 export default function AturKetTagihan() {
   const [ketList, setKetList] = useState([]);
@@ -18,6 +24,23 @@ export default function AturKetTagihan() {
   const [nominalUangPraktik, setNominalUangPraktik] = useState("");
   const [keterangan, setKeterangan] = useState("");
   const [jurusan, setJurusan] = useState("TJKT");
+  const [isSaving, setIsSaving] = useState(false);
+
+  // 🔔 state alert
+  const [alertOpen, setAlertOpen] = useState(false);
+  const [alertType, setAlertType] = useState("success"); // success | error | warning | info
+  const [alertMessage, setAlertMessage] = useState("");
+
+  const showAlert = (message, type = "success") => {
+    setAlertMessage(message);
+    setAlertType(type);
+    setAlertOpen(true);
+  };
+
+  const handleCloseAlert = (event, reason) => {
+    if (reason === "clickaway") return;
+    setAlertOpen(false);
+  };
 
   // Ambil data keterangan tagihan
   useEffect(() => {
@@ -33,6 +56,8 @@ export default function AturKetTagihan() {
   }, []);
 
   const handleSave = async () => {
+    if (isSaving) return;
+
     if (
       !angkatan ||
       !nominalSPP ||
@@ -41,30 +66,52 @@ export default function AturKetTagihan() {
       !nominalUangPraktik ||
       !jurusan
     ) {
-      alert("Lengkapi semua field!");
+      showAlert("Lengkapi semua field!");
       return;
     }
 
-    await addDoc(collection(db, "keteranganTagihan"), {
-      angkatan,
-      jurusan,
-      spp: parseInt(nominalSPP),
-      uangGedung: parseInt(nominalUangGedung),
-      pramukaOsis: parseInt(nominalPramukaOsis),
-      uangPraktik: parseInt(nominalUangPraktik),
-      keterangan,
-      dibuatPada: new Date(),
-    });
+    try {
+      setIsSaving(true);
 
-    alert("Keterangan tagihan berhasil ditambahkan!");
-    window.location.reload(); // reload agar list update
+      // 🔍 Cek apakah kombinasi angkatan + jurusan sudah ada
+      const existing = ketList.find(
+        (item) =>
+          item.angkatan === parseInt(angkatan) &&
+          item.jurusan.toLowerCase() === jurusan.toLowerCase()
+      );
+
+      if (existing) {
+        showAlert("Keterangan untuk angkatan dan jurusan ini sudah ada!");
+        setIsSaving(false);
+        return;
+      }
+
+      await addDoc(collection(db, "keteranganTagihan"), {
+        angkatan: parseInt(angkatan),
+        jurusan,
+        spp: parseInt(nominalSPP),
+        uangGedung: parseInt(nominalUangGedung),
+        pramukaOsis: parseInt(nominalPramukaOsis),
+        uangPraktik: parseInt(nominalUangPraktik),
+        keterangan,
+        dibuatPada: new Date(),
+      });
+
+      showAlert("Keterangan tagihan berhasil ditambahkan!");
+      window.location.reload();
+    } catch (error) {
+      console.error("Gagal menambah keterangan:", error);
+      showAlert("Terjadi kesalahan, coba lagi.");
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   return (
     <div style={styles.container}>
       <h2 style={styles.title}>Atur Keterangan Tagihan</h2>
       <button style={styles.addBtn} onClick={() => setShowModal(true)}>
-        + Atur Keterangan Tagihan
+        + Tambah Keterangan Tagihan
       </button>
 
       <div style={styles.tableWrapper}>
@@ -120,7 +167,7 @@ export default function AturKetTagihan() {
       {showModal && (
         <div style={styles.modalOverlay}>
           <div style={styles.modalBox}>
-            <h3 style={{ marginBottom: 20, color: "#0af" }}>
+            <h3 style={{ marginBottom: 20, color: "#00a84ffaf" }}>
               Tambah Keterangan Tagihan
             </h3>
 
@@ -217,16 +264,36 @@ export default function AturKetTagihan() {
           </div>
         </div>
       )}
+      <Snackbar
+        open={alertOpen}
+        autoHideDuration={4000}
+        onClose={handleCloseAlert}
+        anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
+      >
+        <Alert
+          onClose={handleCloseAlert}
+          severity={alertType}
+          sx={{ width: "100%" }}
+        >
+          {alertMessage}
+        </Alert>
+      </Snackbar>
     </div>
   );
 }
 
 const styles = {
-  container: { padding: 20, color: "#eee" },
-  title: { fontSize: 24, fontWeight: "700", color: "#0af", marginBottom: 16 },
+  container: { padding: "0px 20px", color: "#eee", backgroundColor: "#0C0C0C" },
+
+  title: {
+    fontSize: 24,
+    fontWeight: "700",
+    color: "rgba(255, 255, 255, 1)",
+    marginBottom: 16,
+  },
   addBtn: {
-    backgroundColor: "#0af",
-    color: "#121212",
+    backgroundColor: "#0b2cb2ff",
+    color: "#ffffffff",
     padding: "10px 18px",
     borderRadius: 8,
     border: "none",
@@ -292,9 +359,10 @@ const styles = {
     marginTop: 10,
   },
   saveBtn: {
-    background: "#0af",
+    background: "#0b2cb2ff",
     border: "none",
     padding: "10px 16px",
+    color: "#fff",
     borderRadius: 6,
     cursor: "pointer",
   },
@@ -321,13 +389,13 @@ const styles = {
     color: "#eee",
   },
   th: {
-    textAlign: "center",
+    textAlign: "left",
     padding: "14px 16px",
-    background: "#0af",
-    color: "#121212",
+    background: "#0b2cb2ff",
+    color: "#ffffffff",
     fontWeight: "700",
     fontSize: "14px",
-    borderBottom: "2px solid #0af",
+    borderBottom: "2px solid #07259fff",
   },
   tr: {
     transition: "background 0.3s ease",

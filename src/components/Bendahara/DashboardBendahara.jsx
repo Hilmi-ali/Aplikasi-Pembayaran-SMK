@@ -116,10 +116,10 @@ export default function DashboardBendahara() {
           if (a.jurusan !== "AKL" && b.jurusan === "AKL") return 1;
           return 0;
         });
-      case "tkj":
+      case "tjkt":
         return [...filtered].sort((a, b) => {
-          if (a.jurusan === "TKJ" && b.jurusan !== "TKJ") return -1;
-          if (a.jurusan !== "TKJ" && b.jurusan === "TKJ") return 1;
+          if (a.jurusan === "TJKT" && b.jurusan !== "TJKT") return -1;
+          if (a.jurusan !== "TJKT" && b.jurusan === "TJKT") return 1;
           return 0;
         });
       case "nis":
@@ -437,7 +437,7 @@ export default function DashboardBendahara() {
                   <option value="terbaru">Terbaru</option>
                   <option value="terlama">Terlama</option>
                   <option value="akl">AKL</option>
-                  <option value="tkj">TKJ</option>
+                  <option value="tjkt">TJKT</option>
                   <option value="nis">Urut NIS</option>
                 </select>
               </div>

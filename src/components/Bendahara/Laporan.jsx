@@ -175,7 +175,7 @@ export default function Laporan() {
       <div style={styles.headerRow}>
         <h2 style={styles.pageTitle}>
           Laporan RAB Tahun Ajaran {selectedTahun}{" "}
-          <strong style={{ color: "#b7b7b7ff" }}>(Dalam Pengembangan)</strong>
+          <span style={styles.fuzzyText}>(Dalam Pengembangan)</span>
         </h2>
         <button onClick={handleExportExcel} style={styles.downloadBtn}>
           Download Excel
@@ -326,12 +326,49 @@ export default function Laporan() {
           <PieChartRAB selectedTahun={selectedTahun} />
         </div>
       </div>
+      <style>
+        {`
+@keyframes fuzzyPulse {
+  0% {
+    filter: blur(1px);
+    text-shadow: 
+      0 0 0px #ccc,
+      0 0 0px #999,
+      0 0 0px #aaa;
+  }
+  10% {
+    filter: blur(1px);
+    text-shadow: 
+      0 0 4px #bbb,
+      0 0 8px #ccc,
+      0 0 12px #ddd;
+  }
+  40% {
+    filter: blur(1px);
+    text-shadow: 
+      0 0 2px #ccc,
+      0 0 3px #999,
+      0 0 5px #aaa;
+  }
+}
+`}
+      </style>
     </div>
   );
 }
 
 // ==================== CSS STYLES ====================
 const styles = {
+  fuzzyText: {
+    display: "inline-block",
+    color: "#b7b7b7",
+    fontWeight: "bold",
+    marginLeft: "6px",
+    animation: "fuzzyPulse 2s ease-in-out infinite",
+    filter: "blur(1px)",
+    textShadow: "0 0 2px #ccc, 0 0 4px #999",
+  },
+
   container: {
     background: "linear-gradient(145deg, #0C0C0C, #181818)",
     color: "#fff",

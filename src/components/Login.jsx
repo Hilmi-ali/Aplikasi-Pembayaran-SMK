@@ -10,6 +10,8 @@ export default function Login() {
   const [nis, setNis] = useState("");
   const [error, setError] = useState("");
 
+  const [hoverAdmin, setHoverAdmin] = useState(false);
+
   // 🔹 State modal admin
   const [showAdminModal, setShowAdminModal] = useState(false);
   const [adminCode, setAdminCode] = useState("");
@@ -88,10 +90,27 @@ export default function Login() {
         {error && <p style={styles.message}>{error}</p>}
       </form>
 
-      {/* 🔹 Icon admin hanya muncul di desktop */}
       {isDesktop && (
-        <div style={styles.adminIcon} onClick={() => setShowAdminModal(true)}>
-          <FaUserCircle size={40} color="#e6e6e6ff" />
+        <div
+          // container is positioned absolutely like you wanted
+          style={styles.adminTooltipContainer}
+          onMouseEnter={() => setHoverAdmin(true)}
+          onMouseLeave={() => setHoverAdmin(false)}
+        >
+          <div style={styles.adminIcon} onClick={() => setShowAdminModal(true)}>
+            <FaUserCircle size={40} color="#e6e6e6ff" />
+          </div>
+
+          <span
+            // merge base tooltip style + visible style when hovering
+            style={{
+              ...styles.tooltipAdmin,
+              ...(hoverAdmin ? styles.tooltipAdminVisible : {}),
+            }}
+            aria-hidden={!hoverAdmin}
+          >
+            Login Admin
+          </span>
         </div>
       )}
 
@@ -136,6 +155,48 @@ export default function Login() {
 }
 
 const styles = {
+  adminTooltipContainer: {
+    position: "absolute",
+    display: "inline-block",
+    bottom: "10px",
+    left: "20px",
+    cursor: "pointer",
+    zIndex: 10000,
+  },
+  adminIcon: {
+    // your existing style for icon container (you can reuse the one from your file)
+    // keep small padding so hover area is comfortable
+    padding: 4,
+    borderRadius: 6,
+  },
+
+  tooltipAdmin: {
+    visibility: "hidden",
+    opacity: 0,
+    transform: "translateX(10%) translateY(0%)",
+    transition:
+      "opacity 180ms ease, transform 180ms ease, visibility 0ms linear 180ms",
+    position: "absolute",
+    bottom: "100%", // places tooltip above icon
+    left: "50%",
+    transformOrigin: "left bottom",
+    backgroundColor: "#333",
+    color: "#fff",
+    padding: "6px 8px",
+    borderRadius: 6,
+    whiteSpace: "nowrap",
+    fontSize: 12,
+    boxShadow: "0 6px 18px rgba(0,0,0,0.4)",
+    pointerEvents: "none", // don't block mouse events
+    marginBottom: "8px",
+  },
+
+  tooltipAdminVisible: {
+    visibility: "visible",
+    opacity: 1,
+    transform: "translateX(90%) translateY(-300%)",
+    transitionDelay: "0ms",
+  },
   pageContainer: {
     height: "100vh",
     display: "flex",
@@ -198,7 +259,7 @@ const styles = {
   },
   adminIcon: {
     position: "absolute",
-    bottom: "20px",
+    bottom: "60px",
     left: "20px",
     cursor: "pointer",
   },

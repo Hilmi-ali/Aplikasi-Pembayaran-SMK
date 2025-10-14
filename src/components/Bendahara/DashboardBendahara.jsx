@@ -17,6 +17,7 @@ import { getAuth, signOut } from "firebase/auth";
 import { useNavigate, useLocation } from "react-router-dom";
 import AturKetBiaya from "./AturKetBiaya";
 import UpdateKelas from "./UpdateKelas";
+import Laporan from "./Laporan";
 import PieChartSiswa from "../utils/PiechartSiswa";
 import { FaBars } from "react-icons/fa";
 import {
@@ -162,7 +163,7 @@ export default function DashboardBendahara() {
     { key: "dataSiswa", label: "Data Siswa", icon: <FaUserGraduate /> },
     {
       key: "buatTagihan",
-      label: "Kelola Tagihan",
+      label: "Buat Tagihan",
       icon: <FaFileInvoiceDollar />,
     },
     { key: "tahunAjaran", label: "Tahun Ajaran", icon: <FaCalendarAlt /> },
@@ -579,12 +580,7 @@ export default function DashboardBendahara() {
         return <KelolaBeasiswa />;
 
       case "laporan":
-        return (
-          <div style={styles.contentBox}>
-            <h2 style={styles.pageTitle}>Laporan Pembayaran</h2>
-            <p style={{ color: "#aaa" }}>Fitur ini dalam pengembangan...</p>
-          </div>
-        );
+        return <Laporan />;
 
       default:
         return null;

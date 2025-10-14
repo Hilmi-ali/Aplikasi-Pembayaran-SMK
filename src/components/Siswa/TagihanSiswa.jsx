@@ -8,6 +8,7 @@ import {
   updateDoc,
   doc,
   getDocs,
+  orderBy as orderFirestore,
 } from "firebase/firestore";
 import { db } from "../../firebase";
 import { useNavigate } from "react-router-dom";
@@ -56,7 +57,8 @@ export default function TagihanSiswa({ userData, formatRupiah }) {
 
     const q = query(
       collection(db, "tagihan"),
-      where("studentUID", "==", uidSiswa)
+      where("studentUID", "==", uidSiswa),
+      orderFirestore("jenisTagihan", "asc") // urutkan berdasar abjad dulu dari Firestore
     );
 
     const unsubTagihan = onSnapshot(
@@ -163,7 +165,22 @@ export default function TagihanSiswa({ userData, formatRupiah }) {
   const filteredTagihan = localTagihanList.filter(
     (t) => t.tahunAjaran === selectedTahunAjaran
   );
-  const belumTagihan = filteredTagihan.filter((t) => t.status === "belum");
+  const order = ["SPP", "Uang Gedung", "Uang Praktik", "Osis & Pramuka"];
+
+  const belumTagihan = filteredTagihan
+    .filter((t) => t.status === "belum")
+    .sort((a, b) => {
+      const jenisA = (a.jenisTagihan || "").trim().toLowerCase();
+      const jenisB = (b.jenisTagihan || "").trim().toLowerCase();
+
+      const indexA = order.findIndex((x) => x.toLowerCase() === jenisA);
+      const indexB = order.findIndex((x) => x.toLowerCase() === jenisB);
+
+      return (
+        (indexA === -1 ? order.length : indexA) -
+        (indexB === -1 ? order.length : indexB)
+      );
+    });
 
   // Fungsi bayar cash
   const handleBayarCash = async () => {

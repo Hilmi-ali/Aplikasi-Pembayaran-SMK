@@ -72,11 +72,12 @@ export default function AturKetTagihan() {
 
     try {
       setIsSaving(true);
+      console.log("🔍 Cek angkatan:", typeof angkatan, angkatan);
 
       // 🔍 Cek apakah kombinasi angkatan + jurusan sudah ada
       const existing = ketList.find(
         (item) =>
-          item.angkatan === parseInt(angkatan) &&
+          item.angkatan === angkatan &&
           item.jurusan.toLowerCase() === jurusan.toLowerCase()
       );
 
@@ -87,7 +88,7 @@ export default function AturKetTagihan() {
       }
 
       await addDoc(collection(db, "keteranganTagihan"), {
-        angkatan: parseInt(angkatan),
+        angkatan: angkatan,
         jurusan,
         spp: parseInt(nominalSPP),
         uangGedung: parseInt(nominalUangGedung),
@@ -98,6 +99,7 @@ export default function AturKetTagihan() {
       });
 
       showAlert("Keterangan tagihan berhasil ditambahkan!");
+      console.log("✅ Data berhasil disimpan untuk:", angkatan, jurusan);
       window.location.reload();
     } catch (error) {
       console.error("Gagal menambah keterangan:", error);
